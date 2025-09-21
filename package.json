@@ -1,0 +1,28 @@
+{
+  "name": "earch-mcp",
+  "version": "0.1.0",
+  "description": "Earch MCP: Universal MCP server exposing Brave Search tools.",
+  "type": "module",
+  "bin": {
+    "earch-mcp": "./build/index.js"
+  },
+  "files": [
+    "build"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^0.6.0",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "typescript": "^5.6.3"
+  }
+}
+
