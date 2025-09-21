@@ -1,6 +1,8 @@
+#!/usr/bin/env node
 import 'dotenv/config';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { ListToolsRequestSchema, CallToolRequestSchema, } from '@modelcontextprotocol/sdk/types.js';
 // Constants derived from MCP_NAME or default
 const CANONICAL_ID = (process.env.MCP_NAME ?? 'earch-mcp').trim();
 // JSON Schemas for tool inputs
@@ -60,58 +62,53 @@ async function braveGet(url, params) {
     }
     return res.json();
 }
-// Tools definitions
-const tools = [
+const toolDefs = [
     {
         name: 'web.search',
         description: 'Brave Web Search: returns results for query q',
         inputSchema: webSearchSchema,
-        async handler({ input }) {
-            const p = input;
+        async handler(args) {
             const data = await braveGet('https://api.search.brave.com/res/v1/web/search', {
-                q: p.q,
-                count: p.count,
-                country: p.country,
-                safesearch: p.safesearch,
-                freshness: p.freshness,
+                q: args.q,
+                count: args.count,
+                country: args.country,
+                safesearch: args.safesearch,
+                freshness: args.freshness,
             });
-            return { content: [{ type: 'json', json: data }] };
+            return { content: [{ type: 'text', text: JSON.stringify(data) }] };
         },
     },
     {
         name: 'local.pois',
         description: 'Brave Local Search POIs: fetch extra info for up to 20 location ids',
         inputSchema: idsArraySchema,
-        async handler({ input }) {
-            const p = input;
+        async handler(args) {
             const usp = new URLSearchParams();
-            for (const id of p.ids)
+            for (const id of args.ids)
                 usp.append('ids', id);
             const data = await braveGet('https://api.search.brave.com/res/v1/local/pois', Object.fromEntries(usp.entries()));
-            return { content: [{ type: 'json', json: data }] };
+            return { content: [{ type: 'text', text: JSON.stringify(data) }] };
         },
     },
     {
         name: 'local.descriptions',
         description: 'Brave Local Search AI descriptions: fetch descriptions for up to 20 location ids',
         inputSchema: idsArraySchema,
-        async handler({ input }) {
-            const p = input;
+        async handler(args) {
             const usp = new URLSearchParams();
-            for (const id of p.ids)
+            for (const id of args.ids)
                 usp.append('ids', id);
             const data = await braveGet('https://api.search.brave.com/res/v1/local/descriptions', Object.fromEntries(usp.entries()));
-            return { content: [{ type: 'json', json: data }] };
+            return { content: [{ type: 'text', text: JSON.stringify(data) }] };
         },
     },
     {
         name: 'web.rich',
         description: 'Brave Rich Search via callback flow. First enables rich callback, then fetches rich data',
         inputSchema: richCallbackSchema,
-        async handler({ input }) {
-            const p = input;
+        async handler(args) {
             const first = await braveGet('https://api.search.brave.com/res/v1/web/search', {
-                q: p.q,
+                q: args.q,
                 enable_rich_callback: 1,
             });
             const callbackKey = first?.rich?.hint?.callback_key;
@@ -121,14 +118,35 @@ const tools = [
             const rich = await braveGet('https://api.search.brave.com/res/v1/web/rich', {
                 callback_key: callbackKey,
             });
-            return { content: [{ type: 'json', json: { hint: first?.rich?.hint, rich } }] };
+            return { content: [{ type: 'text', text: JSON.stringify({ hint: first?.rich?.hint, rich }) }] };
         },
     },
 ];
+const toolList = toolDefs.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+const toolMap = new Map(toolDefs.map((t) => [t.name, t]));
 async function main() {
-    const server = new Server({ name: CANONICAL_ID, version: '0.1.0' });
-    for (const t of tools)
-        server.tool(t);
+    const server = new Server({ name: CANONICAL_ID, version: '0.1.0' }, { capabilities: { tools: { listChanged: false } } });
+    // tools/list
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+        return { tools: toolList };
+    });
+    // tools/call
+    server.setRequestHandler(CallToolRequestSchema, async (request) => {
+        const name = request.params.name;
+        const args = request.params.arguments ?? {};
+        const tool = toolMap.get(name);
+        if (!tool) {
+            return { content: [{ type: 'text', text: `Unknown tool: ${name}` }] };
+        }
+        try {
+            const result = await tool.handler(args);
+            return result;
+        }
+        catch (err) {
+            const message = err?.message ?? String(err);
+            return { content: [{ type: 'text', text: `Error: ${message}` }] };
+        }
+    });
     const transport = new StdioServerTransport();
     await server.connect(transport);
     console.error(`[${CANONICAL_ID}] MCP server started on STDIO`);
