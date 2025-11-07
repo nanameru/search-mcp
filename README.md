@@ -2,6 +2,10 @@
 
 The Universal MCP Server exposes tools for your workflows and is designed for prompt-first usage in MCP-compatible clients.
 
+<a href="https://glama.ai/mcp/servers/@nanameru/search-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/@nanameru/search-mcp/badge" alt="Earch MCP server" />
+</a>
+
 ## Installation
 
 ### Prerequisites
@@ -9,7 +13,7 @@ The Universal MCP Server exposes tools for your workflows and is designed for pr
 - Set `EARCH_MCP_API_KEY` in your environment (or `BRAVE_API_KEY`)
 
 ### Get an API key
-- If your tools require an external API, obtain a key from the provider’s docs/console.
+- If your tools require an external API, obtain a key from the provider's docs/console.
 - Otherwise, you can skip this step.
 
 ### Build locally
